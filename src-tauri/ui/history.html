@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>口述の履歴</title>
+<style>
+  /*
+   * Electron 版の履歴の窓（app/page.tsx・components/StatusBar.tsx・History.tsx・RecordButton.tsx）を
+   * Tailwind なしで写したもの。上に状態の帯、中に履歴、右下に録音のボタン（キーが使えないときの道）。
+   * 履歴はアプリを終えると消える（ディスクには保存していない）
+   */
+  :root { color-scheme: light dark; --bg: #fff; --fg: #171717; --muted: #6b7280; --faint: #9ca3af;
+          --bar: #f3f4f6; --line: #e5e7eb; --hover: #f3f4f6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0a0a0a; --fg: #ededed; --bar: #1f2937; --line: #374151; --hover: #1f2937; }
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+               font-family: Arial, Helvetica, "Hiragino Sans", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--bar);
+         border-bottom: 1px solid var(--line); font-size: 14px; }
+  .bar .icon { font-size: 18px; }
+  .bar.Recording { color: #ef4444; } .bar.Recording .icon { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .bar.Busy { color: #3b82f6; } .bar.Notice, .bar.Alert { color: #d97706; } .bar.Idle { color: var(--muted); }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+           padding: 32px; text-align: center; }
+  .empty p { margin: 0; color: var(--muted); } .empty p.small { font-size: 14px; color: var(--faint); }
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px 0; }
+  .head span { font-size: 14px; color: var(--muted); }
+  button.link { display: flex; align-items: center; gap: 4px; border: 0; background: none; border-radius: 4px;
+                padding: 4px 8px; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+  button.link:hover { background: var(--hover); }
+  button.link.danger:hover { color: #dc2626; }
+  ul { flex: 1; overflow-y: auto; margin: 0; padding: 12px 24px 24px; list-style: none; }
+  li { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .row { display: flex; align-items: flex-start; gap: 12px; }
+  .time { flex-shrink: 0; margin-top: 2px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--faint); }
+  .text { flex: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.625; }
+  .actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 8px; opacity: 0; transition: opacity 150ms; }
+  li:hover .actions, .actions:focus-within { opacity: 1; }
+  .actions button.link { font-size: 12px; }
+  .foot { flex: none; display: flex; justify-content: flex-end; padding: 24px; }
+  .rec { border: 0; border-radius: 999px; padding: 16px; color: #fff; background: #3b82f6; cursor: pointer;
+         box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1); transition: background 300ms; line-height: 0; }
+  .rec:hover { background: #2563eb; }
+  .rec.busy { background: #ef4444; animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .rec.busy:hover { background: #dc2626; }
+  svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .rec svg { width: 24px; height: 24px; }
+  .error { color: #d97706; font-size: 12px; padding: 0 24px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="bar" class="bar Idle"><span id="icon" class="icon">⏸</span><span id="status">起動中…</span></div>
+  <div id="body" class="body"></div>
+  <div id="error" class="error" hidden></div>
+  <div class="foot">
+    <button id="rec" class="rec" aria-label="録音を開始"></button>
+  </div>
+</main>
+<script>
+  // Rust 側（src/history_window.rs）の命令を呼び、window.historyUpdate・statusUpdate で変化を受ける
+  const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+  const $ = (id) => document.getElementById(id);
+  const ICONS = {
+    // lucide の Mic・Square・Clipboard・ClipboardCheck・CornerDownLeft・Trash2 と同じ線
+    mic: '<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>',
+    square: '<svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
+    copied: '<svg viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',
+    paste: '<svg viewBox="0 0 24 24"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>',
+    trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>',
+  };
+  const STATUS_ICONS = { Idle: '⏸', Recording: '🔴', Busy: '⏳', Notice: '⚠️', Alert: '⚠️' };
+  /** 「コピーしました」を出しておく長さ */
+  const COPIED_FEEDBACK_MS = 1200;
+
+  function el(tag, attrs = {}, html = '') {
+    const e = document.createElement(tag);
+    Object.assign(e, attrs);
+    if (html) e.innerHTML = html;
+    return e;
+  }
+
+  function time(ms) {
+    return new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function showError(e) {
+    $('error').textContent = String(e);
+    $('error').hidden = false;
+    setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+
+  window.historyUpdate = (entries) => {
+    const body = $('body');
+    body.textContent = '';
+    if (entries.length === 0) {
+      const empty = el('div', { className: 'empty' });
+      empty.append(el('p', { textContent: 'まだ口述がありません。' }),
+                   el('p', { className: 'small', textContent: 'アプリを終了すると履歴は消えます（保存していません）。' }));
+      body.append(empty);
+      return;
+    }
+    const head = el('div', { className: 'head' });
+    const clear = el('button', { className: 'link danger' }, ICONS.trash + 'すべて消去');
+    clear.onclick = () => invoke('history_clear').catch(showError);
+    head.append(el('span', { textContent: `${entries.length} 件` }), clear);
+    const list = el('ul');
+    for (const entry of entries) {
+      const li = el('li');
+      const row = el('div', { className: 'row' });
+      row.append(el('span', { className: 'time', textContent: time(entry.at) }), el('p', { className: 'text', textContent: entry.text }));
+      const actions = el('div', { className: 'actions' });
+      const copy = el('button', { className: 'link' }, ICONS.copy + 'コピー');
+      copy.onclick = () => invoke('history_copy', { id: entry.id }).then(() => {
+        copy.innerHTML = ICONS.copied + 'コピーしました';
+        setTimeout(() => { copy.innerHTML = ICONS.copy + 'コピー'; }, COPIED_FEEDBACK_MS);
+      }).catch(showError);
+      // 押すとこの窓は引っ込み、直前に使っていたアプリへ貼る
+      const paste = el('button', { className: 'link' }, ICONS.paste + '貼り付け');
+      paste.onclick = () => invoke('history_paste', { id: entry.id }).catch(showError);
+      actions.append(copy, paste);
+      li.append(row, actions);
+      list.append(li);
+    }
+    body.append(head, list);
+  };
+
+  window.statusUpdate = (label, mode) => {
+    $('bar').className = 'bar ' + mode;
+    $('icon').textContent = STATUS_ICONS[mode] || '⏸';
+    $('status').textContent = label;
+    const busy = mode === 'Recording' || mode === 'Busy';
+    const rec = $('rec');
+    rec.className = 'rec' + (busy ? ' busy' : '');
+    rec.innerHTML = busy ? ICONS.square : ICONS.mic;
+    rec.setAttribute('aria-label', busy ? '録音を停止' : '録音を開始');
+  };
+
+  // キーが使えないとき（Secure Input・許可待ち）の道。ふだんは押しっぱなしのキーを使う
+  $('rec').onclick = () => invoke('toggle_recording').catch(showError);
+
+  window.statusUpdate('起動中…', 'Idle');
+  invoke('app_status').then((s) => window.statusUpdate(s.label, s.mode)).catch(showError);
+  invoke('history_list').then(window.historyUpdate).catch(showError);
+</script>
+</body>
+</html>

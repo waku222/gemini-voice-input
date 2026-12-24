@@ -1,0 +1,148 @@
+# Gemini Live を SDK なしで使う
+
+`src-tauri/src/gemini_live.rs` は、Google の公式 SDK（`@google/genai`）を使わずに、WebSocket で
+Gemini Live API と直接やりとりしている。ここには、その手順と、作る途中ではまった点を書く。
+
+電文の形は、公式 SDK の送受信を横取りして採取したものを正とした（`scripts/capture-live.mjs`）。
+確かめたモデルは `gemini-3.5-transcribe-live` と、後継の `gemini-transcribe-live-1`（2026-12 時点）。
+API の仕様は変わりうるので、公式の文書とあわせて読むこと。
+
+## 接続先
+
+```
+wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=<API キー>
+```
+
+キーは URL のクエリに載る。接続のエラーの文言に URL が入ることがあるので、ログに出す前に必ず伏せる
+（`redact`）。不正なキーは、接続の直後に Close（`1007 API key not valid`）で返る。
+
+## 手順
+
+押しっぱなしの口述 1 回が、接続 1 本に当たる。
+
+1. 接続して `setup` を送る
+2. `setupComplete` が届くまで、ほかのものを送らない
+3. `activityStart` を送る（発話の始まり）
+4. 音声を送る（16kHz・16bit・モノラル・リトルエンディアンの PCM を base64 にしたもの。100ms ぶんずつ）
+5. `activityEnd` を送る（発話の終わり）
+6. 確定結果（`inputTranscription`）を、`generationComplete` が届くまで連結する
+7. 閉じる
+
+### setup
+
+```json
+{
+  "setup": {
+    "model": "models/gemini-transcribe-live-1",
+    "generationConfig": { "responseModalities": ["TEXT"] },
+    "inputAudioTranscription": {
+      "languageCodes": ["ja-JP"],
+      "mode": "VERBATIM",
+      "customVocabulary": ["語1", "語2"]
+    },
+    "realtimeInputConfig": { "automaticActivityDetection": { "disabled": true } }
+  }
+}
+```
+
+- **自動の発話検出（VAD）は切る。** 押しっぱなしなので、発話の区切りは手元で分かる。区切りを
+  `activityStart`・`activityEnd` でこちらから宣言する
+- `customVocabulary` は辞書の語。空のときはキーごと付けない
+
+### 送るもの
+
+```json
+{ "realtimeInput": { "activityStart": {} } }
+{ "realtimeInput": { "audio": { "data": "<base64>", "mimeType": "audio/pcm;rate=16000" } } }
+{ "realtimeInput": { "activityEnd": {} } }
+```
+
+### 届くもの
+
+```json
+{ "setupComplete": {} }
+{ "serverContent": { "interimInputTranscription": { "text": "話している途中の" } } }
+{ "serverContent": { "inputTranscription": { "text": "確定した文。" } } }
+{ "serverContent": { "generationComplete": true } }
+```
+
+- `interimInputTranscription` は仮結果で、録音の先頭からの累積が届く
+- `inputTranscription` は確定結果。複数通に分かれることがあるので、`generationComplete` まで連結する
+
+## はまった点
+
+### サーバの電文は Binary フレームで届く
+
+中身は UTF-8 の JSON だが、WebSocket のフレームの種類は Binary だった。Text のフレームだけを見ていると、
+何も届いていないように見える。Text も Binary も同じように JSON として読む（`frame_text`）。
+
+### 声が無いと `generationComplete` が返らない
+
+黙ったまま押して離すと、サーバは確定結果も `generationComplete` も返さない。待ちの上限まで待つことになり、
+そのたびに失敗として扱うと使いにくい。
+
+そこで、`activityEnd` の時点で文字（仮結果か確定結果）がまだ一度も届いていなければ、短い猶予（1.2 秒）だけ
+待ち、届かなければ「話していない」とみなして静かに閉じる。猶予の間に届いたら、通常の上限まで延ばす（`finish`）。
+
+「一定より長く録ったのに文字が無ければ待たない」という判定は使えなかった。接続が遅れた口述
+（次の項）では、長く録っていても、離した時点でまだ 1 文字も届いていないことがあるため。
+
+### まとめて送った音声は、およそ実時間の 2 倍の速さでしか処理されない
+
+キーを押してから接続が成り立つまでの音声は、手元にためておき、`setupComplete` のあとにまとめて送る。
+このときサーバは、まとめて届いた音声をすぐには処理しない。4 秒ぶんをまとめて送ると確定まで約 1.9 秒、
+12 秒ぶんでは約 4.8 秒かかった。
+
+そこで、送った音声の長さが `activityStart` からの実時間を上回っているぶん（`backlog`）だけ、猶予と上限を延ばす。
+
+### `audioStreamEnd` は要らない
+
+`activityEnd` のあとに `audioStreamEnd` を送る実装を見かけるが、SDK の型定義では、これは自動 VAD のときの
+ものだった。手動 VAD で、送る場合と送らない場合を 20 回ずつ比べて、結果も確定までの時間も変わらなかったので、
+送っていない（`live_check --stream-end` で送る側を試せる）。
+
+### 確定が間に合わないとき
+
+確定の待ちには上限を置いている（2.5 秒＋音声 1 秒あたり 25 ミリ秒、最大 10 秒。まとめて送ったぶんは
+さらに延ばす）。上限に間に合わなければ、最後に届いた仮結果（録音の先頭からの累積）を使う。
+
+確定結果の途中で接続が閉じられたとき（`generationComplete` が来ていない）は、途中までの文を完全な文として
+貼らず、履歴に控えるだけにしている。
+
+### 口述ごとに接続する
+
+Live API のセッションには時間の上限があり、つなぎっぱなしにすると、上限の前の張り直しや `goAway` の扱いが
+要る。口述ごとに接続して終わったら閉じる形にすると、それらが要らない。
+
+代わりに、押してから接続が成り立つまでの音声を手元にためる仕組みが要る（上の「まとめて送った音声」）。
+連続 20 回の試験では、`activityEnd` から確定までの中央値は約 260 ミリ秒だった。
+
+### 小さな電文が遅れないようにする
+
+`activityEnd` のような小さな電文が、直前の送信の ACK 待ちで遅れないよう、ソケットの Nagle を切っている
+（`connect_async_with_config` の第 3 引数）。
+
+## VERBATIM と SMART
+
+`inputAudioTranscription.mode` には、聞こえたとおりに書き起こす `VERBATIM` と、言いよどみや言い直しを
+整える `SMART` がある。このアプリは `VERBATIM` を使う。
+
+`SMART` は、「A ではなくて B」という対比を言い直しとみなして、「A ではなくて」を消すことがあった。
+指示文で頼んでも直らなかった。意味が変わってしまうので、`VERBATIM` にして、整形は手元で行っている。
+
+`VERBATIM` の日本語には、語の間に空白が入る癖がある（`1 行 目 です 。`）。日本語の文字に接する空白を
+詰めて（`verbatim.rs` の `tidy_spaces`）、そのあとで辞書の置き換えを掛けている。
+
+## 試す
+
+マイクを使わずに、WAV を送って確かめる CLI がある。
+
+```bash
+scripts/make-fixtures.sh       # macOS の say で、合成音声の WAV を作る
+cd src-tauri
+cargo build --release --example live_check
+GEMINI_API_KEY=… target/release/examples/live_check ../scripts/fixtures/short.wav --repeat 5
+```
+
+`--burst`（音声を待たずにまとめて送る）、`--silent`（声の無い音声）、`--bad-key`（不正なキー）などで、
+上に書いた場合を再現できる。

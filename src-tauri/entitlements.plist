@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- マイク。Hardened Runtime ではこれが無いと、TCC で許可されていても録音できない -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- 貼り付けを osascript 経由で System Events に送る場合に要る。
+	     CGEvent 経路で足りると分かれば外す -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+	<!-- Electron 版にある JIT 関係（allow-jit など）は V8 用なので置かない。
+	     WKWebView の JS は Apple 署名の WebContent プロセス側で動く -->
+</dict>
+</plist>

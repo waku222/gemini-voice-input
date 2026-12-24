@@ -1,0 +1,14 @@
+.DS_Store
+
+# ビルドの生成物
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/binaries/
+
+# 検証用の合成音声
+/scripts/fixtures/
+
+# 秘密と、辞書の実物（固有名詞が並ぶ。置き場所は ~/Library/Application Support/VoiceInput/）
+.env*
+*.pem
+vocabulary.json
