@@ -32,8 +32,10 @@ macOS のメニューバーに常駐する、日本語向けの音声入力ア�
 - ログ（`~/Library/Logs/VoiceInput/voice-input.log`）に口述の中身は書かない。書くのは文字数だけ
 - API キーは Keychain に入れる。自己署名の証明書で使うための割り切りがあるので、
   [docs/signing-and-keychain.md](docs/signing-and-keychain.md) の「守れる範囲」を読んでおくこと
-- Keychain の項目名は `com.waku222.voiceinput.poc.key-helper`（アカウントは `gemini-api-key`）。
-  `poc` は試作のときの名前で、変えると保存済みのキーを読めなくなるので、そのままにしている
+- Keychain の項目は、サービス名が `com.waku222.voiceinput.poc.key-helper`、アカウントが `gemini-api-key`
+  （キーチェーンアクセスの一覧には「VoiceInput（Gemini API キー）」の名前で出る）。`poc` は試作のときの
+  名前で、変えると保存済みのキーを読めなくなるので、そのままにしている。この項目が無いときだけ、
+  試作の版が書いた項目（サービス名 `com.waku222.voiceinput.poc`）も読む（新しく使う人には無い）
 - 脆弱性を見つけたときの連絡先は [SECURITY.md](SECURITY.md)
 
 ## 要るもの
@@ -195,3 +197,6 @@ GEMINI_API_KEY=… target/release/examples/live_check ../scripts/fixtures/short.
 ## ライセンス
 
 [MIT](LICENSE)
+
+履歴の窓のアイコンは [Lucide](https://lucide.dev/)（ISC ライセンス）の線を写したもの。
+著作権表示と許諾文は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にある。

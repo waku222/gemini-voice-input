@@ -18,7 +18,7 @@
 //    その子を本体に exec させれば（pid は変わらない）検査を通り、確認なしにキーを読める
 //    （pid の代わりに audit token で見ても、検査の時点の親は本物なので防げない）。
 //    本体が直接読んでいたときは securityd が確認を出して防いでいたので、その点では弱くなっている。
-//    根本の対策は Team ID 付きの証明書で署名して補助をなくすこと（無料の Personal Team は、もう一方の
+//    根本の対策は Team ID 付きの証明書で署名して補助をなくすこと（無料の Personal Team は、別の
 //    Mac で証明書を作ると失効し、失効すると本体が起動できなくなるので見送った。2026-12-15）。
 //
 //  使い方:
@@ -64,7 +64,7 @@ func ownLeafHash() -> String? {
     return digest.map { String(format: "%02x", $0) }.joined()
 }
 
-/// 親プロセスが試作の本体か
+/// 親プロセスが本体か
 func parentIsApp() -> Bool {
     guard let leaf = ownLeafHash() else {
         FileHandle.standardError.write(Data("key-helper: 自分の署名を読めません\n".utf8))

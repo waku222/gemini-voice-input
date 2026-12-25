@@ -9,7 +9,8 @@
  *   （ws と @google/genai が要る: npm install ws @google/genai）
  *   CAPTURE_STREAM_END=0 … activityEnd のあとの audioStreamEnd を送らない
  *
- * キーは記録しない（URL の key= は伏せる）。音声の base64 は先頭だけ残す。
+ * キーは記録しない（書き出す直前に、出力の全体からキーの文字列を伏せる）。音声の base64 は先頭だけ残す。
+ * 出力には文字起こしの結果と辞書の語が入る。人に渡す前に中身を見ること。
  */
 import WebSocket from 'ws';
 import { GoogleGenAI, Modality, AudioTranscriptionConfigMode } from '@google/genai';
@@ -83,7 +84,7 @@ const session = await ai.live.connect({
     },
     callbacks: {
         onmessage: (m) => { if (m.serverContent?.generationComplete) finished(); },
-        onerror: (e) => console.error('エラー:', e.message),
+        onerror: (e) => console.error('エラー:', mask(String(e.message))),
         onclose: () => finished(),
     },
 });
@@ -100,6 +101,6 @@ await Promise.race([done, new Promise((r) => setTimeout(r, 10_000))]);
 session.close();
 await new Promise((r) => setTimeout(r, 300));
 
-writeFileSync(output, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+writeFileSync(output, mask(lines.map((l) => JSON.stringify(l)).join('\n')) + '\n');
 console.log(`${lines.length} 行を書き出しました: ${output}`);
 process.exit(0);

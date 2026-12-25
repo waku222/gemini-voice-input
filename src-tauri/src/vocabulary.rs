@@ -23,7 +23,7 @@ pub struct Vocabulary {
     pub replacements: Vec<Replacement>,
 }
 
-/// 語彙ファイルの場所（Electron 版の userData と同じ）
+/// 語彙ファイルの場所（Electron 版と同じ）
 pub fn path() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home).join("Library/Application Support/VoiceInput/vocabulary.json")

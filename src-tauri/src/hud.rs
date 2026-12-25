@@ -13,9 +13,9 @@ const HEIGHT: f64 = 148.0;
 /// 作業領域（Dock を除いた範囲）の下端からの距離。0 で Dock のすぐ上に出る
 /// （中身の下にも 12px の余白がある）。96 では上すぎて邪魔だった（2026-12-14）
 const MARGIN_BOTTOM: f64 = 0.0;
-/// 待機に戻ってから引っ込めるまで。すぐ消すとちらつく（Electron 版の HUD_HIDE_DELAY_MS と同じ）
+/// 待機に戻ってから引っ込めるまで。すぐ消すとちらつく（Electron 版と同じ）
 const HIDE_DELAY: Duration = Duration::from_millis(400);
-/// 失敗の知らせは読む時間が要るので長めに出す（Electron 版の HUD_ERROR_HIDE_DELAY_MS と同じ）
+/// 失敗の知らせは読む時間が要るので長めに出す（Electron 版と同じ）
 const NOTICE_HIDE_DELAY: Duration = Duration::from_secs(6);
 
 /// 引っ込める予約の世代。出し方が変わるたびに進め、古い予約を無効にする
@@ -51,7 +51,7 @@ pub fn apply(app: &AppHandle, text: &str, mode: Mode) {
     let gen = HIDE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     match mode {
         Mode::Recording | Mode::Busy | Mode::Alert | Mode::Notice => {
-            // 隠れていたときだけ、カーソルのある画面へ置き直す（Electron 版の showHud と同じ）。
+            // 隠れていたときだけ、カーソルのある画面へ置き直す（Electron 版と同じ）。
             // 起動後に Dock・ディスプレイの構成が変わっても隠れないようにするためでもある
             if !w.is_visible().unwrap_or(false) {
                 if let Err(e) = place_bottom_center(app, &w) {

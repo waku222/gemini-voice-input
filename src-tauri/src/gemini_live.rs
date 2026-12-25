@@ -1,8 +1,8 @@
-//! Gemini Live（gemini-transcribe-live-1）と WebSocket で直接話す（⑤）
+//! Gemini Live（gemini-transcribe-live-1）と WebSocket で直接話す
 //!
 //! 公式 SDK が肩代わりしていた手順を自前で行う。電文の形は、今の SDK の送受信を
 //! scripts/capture-live.mjs で採取したものを正とした（2026-12-14。採取は gemini-3.5-transcribe-live の
-//! ときで、gemini-transcribe-live-1 に替えたあとは試験の期待値のモデル名を書き換えただけ）:
+//! ときで、gemini-transcribe-live-1 に替えたあとは試験の期待値のモデル名と語彙を書き換えただけ）:
 //!
 //! - URL は `…/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=…`
 //! - 最初に `setup` を送り、`setupComplete` を受けるまで他は送らない
@@ -29,9 +29,9 @@ use tokio_tungstenite::tungstenite::Message;
 
 pub const MODEL: &str = "gemini-transcribe-live-1";
 const ENDPOINT: &str = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
-/// 接続（setupComplete まで）の上限。SDK は永久に待つので自前で打ち切る（transcribe.ts と同じ）
+/// 接続（setupComplete まで）の上限。SDK は永久に待つので自前で打ち切る（Electron 版と同じ）
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-/// 確定待ちの上限 = 基本 + 音声 1 秒あたりの猶予、天井あり（transcribe.ts の FLUSH_*）
+/// 確定待ちの上限 = 基本 + 音声 1 秒あたりの猶予、天井あり（Electron 版と同じ決め方）
 const FLUSH_BASE_MS: u64 = 2_500;
 const FLUSH_PER_SECOND_MS: u64 = 25;
 const FLUSH_CAP_MS: u64 = 10_000;
@@ -39,7 +39,7 @@ const FLUSH_CAP_MS: u64 = 10_000;
 /// 話していないとみなして閉じる（声が無いとサーバは generationComplete を返さず、
 /// 上限まで待って失敗になる。雑音・無音の音声で確認、2026-12-14）。
 /// 最初の仮結果は発話開始から最大 1.36 秒（旧モデルの Electron 版のログ）。
-/// 届いたら上限（flush_limit）まで延ばす。transcribe.ts の NO_SPEECH_GRACE_MS と同じ
+/// 届いたら上限（flush_limit）まで延ばす。Electron 版と同じ
 const NO_SPEECH_GRACE: Duration = Duration::from_millis(1_200);
 /// 16kHz × 16bit モノラル
 pub const BYTES_PER_SECOND: usize = 16_000 * 2;
@@ -147,7 +147,7 @@ fn setup_message(vocabulary: &[String]) -> Value {
         "model": format!("models/{MODEL}"),
         "generationConfig": { "responseModalities": ["TEXT"] },
         "inputAudioTranscription": transcription,
-        // 自動 VAD は使わない。発話の切れ目はこちらで宣言する（transcribe.ts の註を参照）
+        // 自動 VAD は使わない。発話の切れ目はこちらで宣言する（理由は docs/gemini-live.md の「setup」）
         "realtimeInputConfig": { "automaticActivityDetection": { "disabled": true } },
     }})
 }
@@ -303,7 +303,7 @@ impl Session {
         match &ev {
             Event::Final(t) => {
                 self.finals.push_str(t);
-                // 空の確定は数えない（transcribe.ts も空は無視する）
+                // 空の確定は数えない（Electron 版も空は無視する）
                 if !t.trim().is_empty() {
                     self.pieces += 1;
                     self.heard = true;

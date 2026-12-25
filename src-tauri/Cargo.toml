@@ -40,7 +40,7 @@ block2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPasteboard", "NSPasteboardItem", "NSWorkspace", "NSRunningApplication", "libc", "objc2-core-foundation"] }
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["AVCaptureDevice", "AVMediaFormat", "block2"] }
 audioadapter-buffers = "5"
-# 整形（日本語に接する空白を詰める）と辞書の置き換え。Electron 版の verbatim.ts・replacements.ts を写すため
+# 整形（日本語に接する空白を詰める）と辞書の置き換え。Electron 版から写すため
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-script", "unicode-case"] }
 unicode-normalization = "0.1"
 # アクセシビリティの許可が無いときのトグル方式（Electron 版の globalShortcut に当たる）

@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 type Show = Box<dyn Fn(&str, Mode) + Send + Sync>;
 type Level = Box<dyn Fn(f32) + Send + Sync>;
 
-/// 音量メーターの下限と上限（dBFS）。この間を 0〜1 に伸ばす（Electron 版の hooks/useRecorder.ts と同じ）
+/// 音量メーターの下限と上限（dBFS）。この間を 0〜1 に伸ばす（Electron 版と同じ）
 const LEVEL_FLOOR_DB: f32 = -60.0;
 const LEVEL_CEIL_DB: f32 = -12.0;
 

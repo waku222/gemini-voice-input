@@ -1,7 +1,7 @@
-//! API キーの取り出しと保管（③）
+//! API キーの取り出しと保管
 //!
 //! 解決の順序は Electron 版と同じ: 環境変数 GEMINI_API_KEY → Keychain。
-//! Keychain の項目は試作用に分ける（Electron 版の「VoiceInput Safe Storage」には触れない）。
+//! Keychain の項目は Electron 版と分ける（Electron 版の「VoiceInput Safe Storage」には触れない）。
 //!
 //! Keychain を読み書きするのは同梱の補助 `key-helper`（native/key-helper/main.swift）。
 //! 本体が直接読むと、自己署名の証明書では項目の partition_id が本体の cdhash になり、作り直す

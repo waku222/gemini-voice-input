@@ -1,4 +1,4 @@
-//! 口述の流れの制御（キー → 録音の開始・停止 → 口述ごとのタスク）と、連続口述・異常系（⑥）
+//! 口述の流れの制御（キー → 録音の開始・停止 → 口述ごとのタスク）と、連続口述・異常系
 //!
 //! 口述 1 回ぶんは dictate.rs の [`dictate::run`] のタスクに閉じ込める。Electron 版で、状態を
 //! モジュール変数で共有していたために「確定待ち中に次を始めると前のテキストが消える」不具合があった。
@@ -109,7 +109,7 @@ fn apply_mode(board: &Board, mode: &KeyMode, secure: bool) {
     }
     match mode {
         KeyMode::Starting => {}
-        // Secure Input でキーが届かないのは押しっぱなしのときだけ（Electron 版の isSecureInput と同じ）
+        // Secure Input でキーが届かないのは押しっぱなしのときだけ（Electron 版と同じ）
         KeyMode::Hold if secure => board.set_base("パスワード入力中のためキーが使えません（トレイから録音できます）"),
         KeyMode::Hold => board.set_base(&idle_text()),
         KeyMode::Toggle(text) => board.set_base(text),
@@ -183,7 +183,7 @@ pub async fn controller(app: AppHandle, mut ptt: UnboundedReceiver<Ptt>, mut rec
                 Some(Ptt::Toggle) => {
                     if current.is_none() {
                         if let Some((prev, _)) = tail.take() {
-                            // 余白の途中で「停止」が来た。止めるだけにする（Electron 版の toggleRecording と同じ。
+                            // 余白の途中で「停止」が来た。止めるだけにする（Electron 版と同じ。
                             // 以前は新しい口述を始めていた）
                             log!("Dictation", "[{prev}] 余白の途中で停止が来たので止めます");
                             recorder.stop();
@@ -295,7 +295,7 @@ pub async fn controller(app: AppHandle, mut ptt: UnboundedReceiver<Ptt>, mut rec
                 }
                 // 送り手を手放す（取り消しではない）
                 drop(c.cancel);
-                // 打ち切りとトグルでの停止は余白を付けない（Electron 版の toggleRecording と同じ）
+                // 打ち切りとトグルでの停止は余白を付けない（Electron 版と同じ）
                 if origin != Origin::Key {
                     recorder.stop();
                     board.recording(None);

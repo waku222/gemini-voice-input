@@ -95,6 +95,11 @@ fn parse_args() -> Args {
             _ => a.wav = arg,
         }
     }
+    // 差し替えた接続先には、利用者の実際の辞書（社名や人名が入りうる）を送らない
+    if a.vocab && a.endpoint.is_some() {
+        eprintln!("--vocab と --endpoint は一緒に使えません（実際の辞書を差し替えた接続先へ送らないため）。");
+        std::process::exit(2);
+    }
     if a.wav.is_empty() {
         eprintln!("使い方: live-check <WAV> [--repeat N] [--silent] [--burst] [--stream-end] [--bad-key] [--endpoint URL] [--vocab]");
         std::process::exit(2);

@@ -1,4 +1,4 @@
-//! 貼り付け（②）。クリップボードに書いて Cmd+V を送り、少しあとで元の中身に戻す
+//! 貼り付け。クリップボードに書いて Cmd+V を送り、少しあとで元の中身に戻す
 //!
 //! Cmd+V の送り方は2通り（VOICE_INPUT_PASTE で選ぶ。2026-12-16 に osascript で正式版とした）:
 //! - `osascript`（既定。今の Electron 版と同じ）… System Events に keystroke させる。
@@ -6,8 +6,8 @@
 //! - `cgevent` … CGEvent を HID に流す。アクセシビリティの許可だけで済む見込み
 //!
 //! 貼り付けは1本の担当（[`Paster`] のスレッド）にまとめた:
-//! - 元の中身の退避は、続けて貼るあいだ最初の1回だけ。列が途切れてから1回だけ戻す（
-//!   以前は2回目が1回目の口述文を「元の中身」として退避し、元のコピーを失った）
+//! - 元の中身の退避は、続けて貼るあいだ最初の1回だけ。列が途切れてから1回だけ戻す
+//!   （以前は2回目が1回目の口述文を「元の中身」として退避し、元のコピーを失った）
 //! - 前の Cmd+V から間を空けてから次を書く（貼り付け先の読みが遅いと二重になる）
 //! - 全項目を型ごとに退避して戻す（clipboard.rs）
 //! - 書いてから Cmd+V までに別のコピーが入ったら貼らない
@@ -36,7 +36,7 @@ const OSASCRIPT_TIMEOUT: Duration = Duration::from_secs(3);
 const KEY_V: u16 = 9;
 /// kVK_Return
 const KEY_RETURN: u16 = 36;
-/// キーを送ってから次の操作に移るまでの間（前の操作の反映を待つ。Electron 版の KEY_SETTLE_MS と同じ）
+/// キーを送ってから次の操作に移るまでの間（前の操作の反映を待つ。Electron 版と同じ）
 const KEY_SETTLE: Duration = Duration::from_millis(30);
 
 #[derive(Debug, Clone, Copy)]

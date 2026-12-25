@@ -5,7 +5,7 @@
 //! - 捨てる経路では接続を止め、セッションを閉じる（接続待ちのタスクは [`AbortOnDrop`]）
 //! - 無音・短すぎるの判定は、接続を待つ前に行う。停止時の端数も音量の判定に入れる
 //! - 取り消しと「音声の終わり」が同時に来たら取り消しを優先する
-//! - 番号札と HUD は Drop で必ず片付ける（A7・A9）
+//! - 番号札と HUD は Drop で必ず片付ける
 use crate::actions::{self, Action};
 use crate::clipboard;
 use crate::history::History;
@@ -257,7 +257,7 @@ async fn dictate(
         tokio::select! {
             res = &mut *cancel, if !cancel_released => match res {
                 Ok(reason) => break Err(reason),
-                // 普通に離したとき制御側は送り手を手放す。それは取り消しではない（1578b3d）
+                // 普通に離したとき制御側は送り手を手放す。それは取り消しではない
                 Err(_) => cancel_released = true,
             },
             res = &mut connecting.0, if session.is_none() => {
