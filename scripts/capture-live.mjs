@@ -1,7 +1,7 @@
 /**
  * 公式 SDK（@google/genai）が Gemini Live と実際にやりとりする電文を採取する。
  *
- * Electron 版（electron/transcribe.ts）と同じ設定（VERBATIM・ja-JP・手動 VAD）で 1 回口述したことにし、
+ * Electron 版と同じ設定（VERBATIM・ja-JP・手動 VAD）で 1 回口述したことにし、
  * ws の送受信をすべて JSON Lines で書き出す。Rust 側はこれを期待値にする。
  *
  * 使い方:
@@ -77,7 +77,7 @@ const session = await ai.live.connect({
         inputAudioTranscription: {
             languageCodes: ['ja-JP'],
             mode: AudioTranscriptionConfigMode.VERBATIM,
-            customVocabulary: ['サンプルAIナビ', '公益認定等委員会'],
+            customVocabulary: ['サンプルAIナビ', '品質管理委員会'],
         },
         realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
     },

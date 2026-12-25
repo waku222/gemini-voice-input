@@ -64,7 +64,7 @@ impl To16k {
         chunk.resize(self.rs.as_ref().unwrap().input_frames_next(), 0.0);
         self.process(&chunk, Some(rest.len()), out);
         // 遅延のぶんは、無音を足して押し出す。回数の上限は、残りを 1 回の出力で割った数に
-        // 余裕を足したもの（レビュー C12。以前は 8 回で打ち切り、47,999Hz などで足りなかった）
+        // 余裕を足したもの（以前は 8 回で打ち切り、47,999Hz などで足りなかった）
         let per_round = (self.rs.as_ref().unwrap().output_frames_next()).max(1);
         let rounds = (expected.saturating_sub(self.total_out) + self.skip).div_ceil(per_round) + 2;
         let mut guard = 0;
@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn 半端なレートでも語尾が欠けない() {
-        // レビュー C12: 以前は無音での押し出しを 8 回で打ち切っていた
+        // 以前は無音での押し出しを 8 回で打ち切っていた
         for rate in [47_999, 22_050, 96_000] {
             let out = run(rate, 1, 440.0, 1.0, 333);
             assert_eq!(out.len(), 16_000, "{rate}Hz");

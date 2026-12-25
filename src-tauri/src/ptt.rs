@@ -1,7 +1,7 @@
 //! 押しっぱなしのキー監視（native/ptt-listener を sidecar として起動する）
 //!
 //! ヘルパの出力は 1 行 1 つ: READY / DOWN / UP / DEGRADED <理由> / SECURE on|off。
-//! 落ちたときに「押されたまま」で終わらせないのがここの責任（electron/ptt-helper.ts と同じ）。
+//! 落ちたときに「押されたまま」で終わらせないのがここの責任（Electron 版と同じ）。
 //! 録音中に死んだら UP を補ってから作り直す。
 use crate::log;
 use std::io::{BufRead, BufReader};
@@ -19,7 +19,7 @@ pub fn key_code() -> u32 {
     std::env::var("VOICE_INPUT_PTT_KEYCODE").ok().and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_KEY_CODE)
 }
 
-/// 表示用のキーの名前（electron/hotkey.ts の KEY_NAMES と同じ）。無ければ番号のまま
+/// 表示用のキーの名前（Electron 版と同じ）。無ければ番号のまま
 pub fn key_name() -> String {
     let code = key_code();
     let name = match code {
@@ -54,11 +54,11 @@ pub enum Ptt {
     /// トレイ・履歴の窓からの録音の開始／停止（キーが使えないときの道）
     Toggle,
     /// キー監視が押されたまま落ちたので補った離し。本物の UP と違い、Enter の要求にも
-    /// 次の押下の起点にもしない（2026-12-15 レビュー）
+    /// 次の押下の起点にもしない
     Lost,
 }
 
-/// 動いている補助の pid（無ければ 0）。アプリの終了時に止めるため（レビュー C8）
+/// 動いている補助の pid（無ければ 0）。アプリの終了時に止めるため
 static CHILD_PID: AtomicI32 = AtomicI32::new(0);
 /// 終了に向かっている。補助を作り直さない
 static STOPPING: AtomicBool = AtomicBool::new(false);
@@ -84,7 +84,7 @@ pub fn spawn(tx: UnboundedSender<Ptt>) {
             log!("PTT", "キー監視を起動します: keycode={code}（消費する）");
             let child = Command::new(&helper)
                 .args(["--keycode", &code.to_string(), "--consume"])
-                .env_remove("GEMINI_API_KEY") // キーを子に継がせない（レビュー C2）
+                .env_remove("GEMINI_API_KEY") // キーを子に継がせない
                 .stdout(Stdio::piped())
                 .stderr(Stdio::inherit())
                 .spawn();

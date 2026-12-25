@@ -1,4 +1,4 @@
-//! トグル方式（押しっぱなしが使えないときの退路。electron/hotkey.ts を写したもの）
+//! トグル方式（押しっぱなしが使えないときの退路。Electron 版から写したもの）
 //!
 //! グローバルショートカットを 1 回押すと録音を始め、もう 1 回で止める。アクセシビリティの許可は要らない
 //! （macOS の RegisterEventHotKey）。押しっぱなしのキー監視（ptt.rs）が張れないとき
@@ -77,7 +77,7 @@ pub fn enable(app: &AppHandle) -> Option<String> {
 ///
 /// `unregister_all` は使わない。プラグインの内部の錠を持ったまま main thread の完了を待つので、
 /// 同時に main thread でショートカットが押されると互いに待って止まる（tauri-plugin-global-shortcut
-/// 2.4.1 の lib.rs。2026-12-15 の 2 者レビュー）。1 件ずつの `unregister` は錠を持たずに待つ
+/// 2.4.1 の lib.rs）。1 件ずつの `unregister` は錠を持たずに待つ
 pub fn disable(app: &AppHandle) {
     let mut registered = REGISTERED.lock().unwrap();
     let Some(accelerator) = registered.clone() else { return };

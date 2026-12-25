@@ -1,4 +1,4 @@
-//! 読み↔表記の置き換え（electron/replacements.ts を写したもの）
+//! 読み↔表記の置き換え（Electron 版から写したもの）
 //!
 //! `customVocabulary` はヒントであって置換ではないので、登録してあっても文の中では
 //! 同音の別表記に化けることがある。確定テキストに現れたその別表記（alias）を、正しい表記に戻す。
@@ -27,7 +27,7 @@ fn key_of(text: &str) -> String {
 /// 危ない alias を取り除く。戻り値は（使う項目, 捨てた alias の数）
 ///
 /// - 1 文字の alias（どこにでも当たる）
-/// - 辞書のどれかの語に含まれる alias（「公益」を登録すると「公益法人」が壊れる）
+/// - 辞書のどれかの語に含まれる alias（「合同」を登録すると「合同会社」が壊れる）
 /// - 予約された語（「エンター」「改行」など、キーの合図になっている語）
 /// - 別の項目ですでに使われている alias（どちらに直すか決められない）
 pub fn validate(entries: &[Replacement], phrases: &[String], is_reserved: impl Fn(&str) -> bool) -> (Vec<Replacement>, usize) {
@@ -159,7 +159,7 @@ pub fn apply(text: &str, entries: &[Replacement], phrases: &[String]) -> (String
 
 #[cfg(test)]
 mod tests {
-    // electron/replacements.test.ts と同じ試験。語はすべて架空（見本協）か公的な用語
+    // Electron 版と同じ試験。語はすべて架空（見本協）か一般の用語
     use super::*;
 
     fn entry(phrase: &str, aliases: &[&str]) -> Replacement {
@@ -181,7 +181,7 @@ mod tests {
     }
 
     fn replace(text: &str) -> (String, usize) {
-        replace_with(text, &[base()], &["見本協", "公益法人", "/clear"])
+        replace_with(text, &[base()], &["見本協", "合同会社", "/clear"])
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn 英字は大文字小文字を区別せず_単語の途中には当てない() {
         let entries = [entry("/clear", &["slash clear"])];
-        let phrases = ["見本協", "公益法人", "/clear"];
+        let phrases = ["見本協", "合同会社", "/clear"];
         assert_eq!(replace_with("Slash Clear を打つ", &entries, &phrases).0, "/clear を打つ");
         assert_eq!(replace_with("xslash clearx", &entries, &phrases).0, "xslash clearx");
     }
@@ -227,13 +227,13 @@ mod tests {
 
     #[test]
     fn 置き換えが無ければ元の文字列をそのまま返す() {
-        assert_eq!(replace_with("今日は晴れ。", &[], &["見本協", "公益法人", "/clear"]), ("今日は晴れ。".into(), 0));
+        assert_eq!(replace_with("今日は晴れ。", &[], &["見本協", "合同会社", "/clear"]), ("今日は晴れ。".into(), 0));
     }
 
     #[test]
     fn 危ない_alias_は使わない() {
-        let entries = [entry("見本協", &["見", "公益", "エンター", "見本教"]), entry("別の語", &["見本教"])];
-        let (r, rejected) = validate(&entries, &strings(&["見本協", "公益法人", "別の語"]), |t| t == "エンター");
+        let entries = [entry("見本協", &["見", "合同", "エンター", "見本教"]), entry("別の語", &["見本教"])];
+        let (r, rejected) = validate(&entries, &strings(&["見本協", "合同会社", "別の語"]), |t| t == "エンター");
         // 1 文字・辞書の語の一部・合図の語・重複の 4 つ
         assert_eq!(rejected, 4);
         assert_eq!(r, vec![entry("見本協", &["見本教"])]);

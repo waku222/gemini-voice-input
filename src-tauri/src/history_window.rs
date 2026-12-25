@@ -1,4 +1,4 @@
-//! 口述の履歴を見る窓（electron/history-window.ts と components/History.tsx・app/page.tsx を写したもの）
+//! 口述の履歴を見る窓（Electron 版から写したもの）
 //!
 //! トレイから開く。起動時には出さない。閉じても終了しない。録音は窓が無くてもできる。
 //! 中身は ui/history.html。窓の側から呼ぶ命令（history_list など）は下の #[tauri::command]。

@@ -105,7 +105,7 @@ fn parse_args() -> Args {
 #[tokio::main]
 async fn main() {
     let args = parse_args();
-    // 差し替えた接続先には本物のキーを送らない（レビュー C3）。回線断の試験は偽のキーで足りる
+    // 差し替えた接続先には本物のキーを送らない。回線断の試験は偽のキーで足りる
     let api_key = if args.bad_key || args.endpoint.is_some() {
         "AIzaInvalidKeyForTesting000000000000000".to_string()
     } else {
@@ -129,7 +129,7 @@ async fn main() {
     }
     let opts = Options {
         api_key,
-        vocabulary: if args.vocab { vocab.phrases.clone() } else { vec!["サンプルAIナビ".into(), "公益認定等委員会".into()] },
+        vocabulary: if args.vocab { vocab.phrases.clone() } else { vec!["サンプルAIナビ".into(), "品質管理委員会".into()] },
         send_stream_end: args.stream_end,
         endpoint: args.endpoint.clone(),
     };

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Tauri がバンドルの Info.plist に合成する。文言は Electron 版（package.json の build.mac.extendInfo）と同じ -->
+	<!-- Tauri がバンドルの Info.plist に合成する。文言は Electron 版と同じ -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>話した内容を文字起こしするためにマイクを使用します。</string>
 	<key>NSAppleEventsUsageDescription</key>

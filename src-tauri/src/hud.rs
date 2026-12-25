@@ -1,6 +1,6 @@
 //! 画面下に出る小さな HUD（表示だけ。録音は持たない）
 //!
-//! Electron 版（electron/hud.ts）と違い、録音は Rust 側に置くので、
+//! Electron 版と違い、録音は Rust 側に置くので、
 //! この窓は無くても口述できる。窓は Tauri の設定だけで作っている（NSPanel は使っていない）。
 use crate::hud_state::Mode;
 use std::sync::atomic::{AtomicU64, Ordering};

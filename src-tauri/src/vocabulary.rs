@@ -1,4 +1,4 @@
-//! カスタム語彙（辞書）の読み込み（electron/vocabulary.ts を写したもの）
+//! カスタム語彙（辞書）の読み込み（Electron 版から写したもの）
 //!
 //! `~/Library/Application Support/VoiceInput/vocabulary.json` を読む（Electron 版と同じファイル。
 //! 両方の版で同じ辞書を使うため）。ひな型は docs/vocabulary.sample.json。
@@ -94,11 +94,11 @@ mod tests {
 
     #[test]
     fn 二つの形と置き換えつきの語を読む() {
-        let v = parse(r#"["公益法人", " ", {"phrase": "見本協", "aliases": ["見本教", ""]}, {"phrase": "別の語"}, 3]"#).unwrap();
-        assert_eq!(v.phrases, vec!["公益法人", "見本協", "別の語"]);
+        let v = parse(r#"["合同会社", " ", {"phrase": "見本協", "aliases": ["見本教", ""]}, {"phrase": "別の語"}, 3]"#).unwrap();
+        assert_eq!(v.phrases, vec!["合同会社", "見本協", "別の語"]);
         assert_eq!(v.replacements, vec![Replacement { phrase: "見本協".into(), aliases: vec!["見本教".into()] }]);
-        let v = parse(r#"{"phrases": ["公益法人"]}"#).unwrap();
-        assert_eq!(v.phrases, vec!["公益法人"]);
+        let v = parse(r#"{"phrases": ["合同会社"]}"#).unwrap();
+        assert_eq!(v.phrases, vec!["合同会社"]);
     }
 
     #[test]

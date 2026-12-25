@@ -5,14 +5,14 @@
 //!   オートメーションの許可が要る
 //! - `cgevent` … CGEvent を HID に流す。アクセシビリティの許可だけで済む見込み
 //!
-//! 3者レビュー（2026-12-14）を受けて、貼り付けは1本の担当（[`Paster`] のスレッド）にまとめた:
-//! - 元の中身の退避は、続けて貼るあいだ最初の1回だけ。列が途切れてから1回だけ戻す（A1。
+//! 貼り付けは1本の担当（[`Paster`] のスレッド）にまとめた:
+//! - 元の中身の退避は、続けて貼るあいだ最初の1回だけ。列が途切れてから1回だけ戻す（
 //!   以前は2回目が1回目の口述文を「元の中身」として退避し、元のコピーを失った）
-//! - 前の Cmd+V から間を空けてから次を書く（A1。貼り付け先の読みが遅いと二重になる）
-//! - 全項目を型ごとに退避して戻す（A2。clipboard.rs）
-//! - 書いてから Cmd+V までに別のコピーが入ったら貼らない（A3）
-//! - 押したときと前面アプリが変わっていたら貼らず、クリップボードに残す（A4）
-//! - osascript に上限時間を置く（A7。止まると以後の口述が貼られない）
+//! - 前の Cmd+V から間を空けてから次を書く（貼り付け先の読みが遅いと二重になる）
+//! - 全項目を型ごとに退避して戻す（clipboard.rs）
+//! - 書いてから Cmd+V までに別のコピーが入ったら貼らない
+//! - 押したときと前面アプリが変わっていたら貼らず、クリップボードに残す
+//! - osascript に上限時間を置く（止まると以後の口述が貼られない）
 //!
 //! 2026-12-15: 「エンター」の Return キーも同じ担当が送る（actions.rs の列を順に実行する）。
 //! 貼り付けとキーの順序が崩れず、離した直後の短い押下の Enter も前の口述の貼り付けの後に回る。
@@ -54,7 +54,7 @@ impl Method {
     }
 
     /// Cmd+V のあと、貼り付け先が読み終えるのを待つ時間（次の書き込み・書き戻しまでの間）。
-    /// osascript は終わるまでの時間が余白になるが、CGEvent は送ってすぐ戻るので長めにとる（B4）
+    /// osascript は終わるまでの時間が余白になるが、CGEvent は送ってすぐ戻るので長めにとる
     fn settle(self) -> Duration {
         match self {
             Method::Osascript => Duration::from_millis(150),
@@ -270,7 +270,7 @@ fn write(pb: &NSPasteboard, text: &str) -> Result<isize, String> {
 fn osascript(script: &str) -> Result<(), String> {
     let mut child = Command::new("/usr/bin/osascript")
         .args(["-e", script])
-        .env_remove("GEMINI_API_KEY") // キーを子に継がせない（レビュー C2）
+        .env_remove("GEMINI_API_KEY") // キーを子に継がせない
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

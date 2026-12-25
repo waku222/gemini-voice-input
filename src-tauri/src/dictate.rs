@@ -1,10 +1,10 @@
 //! 口述 1 回ぶん（録音を流す → 確定を受ける → 番を待って貼る）
 //!
-//! 3者レビュー（2026-12-14）で直したこと:
-//! - 録音中も受信を select! の腕で受ける。切断に気づかず話し続けない、確定を読み捨てない（A6）
-//! - 捨てる経路では接続を止め、セッションを閉じる（A8。接続待ちのタスクは [`AbortOnDrop`]）
-//! - 無音・短すぎるの判定は、接続を待つ前に行う（A8）。停止時の端数も音量の判定に入れる（B2）
-//! - 取り消しと「音声の終わり」が同時に来たら取り消しを優先する（A10）
+//! 気をつけていること:
+//! - 録音中も受信を select! の腕で受ける。切断に気づかず話し続けない、確定を読み捨てない
+//! - 捨てる経路では接続を止め、セッションを閉じる（接続待ちのタスクは [`AbortOnDrop`]）
+//! - 無音・短すぎるの判定は、接続を待つ前に行う。停止時の端数も音量の判定に入れる
+//! - 取り消しと「音声の終わり」が同時に来たら取り消しを優先する
 //! - 番号札と HUD は Drop で必ず片付ける（A7・A9）
 use crate::actions::{self, Action};
 use crate::clipboard;
@@ -112,7 +112,7 @@ pub async fn run(job: Job) {
         Ok(None) => board.done(seq, None),
         Err(Failure { message, fallback: Some((interim, stopped)), .. }) => {
             // 確定が上限に間に合わなかった。仮結果は録音の先頭からの累積なので、それを貼る
-            // （Electron 版と同じ。レビュー C10）
+            // （Electron 版と同じ）
             log!("Dictation", "[{seq}] {message}。最後の仮結果を貼ります");
             let list = actions::to_actions(&polish(&interim));
             let notice = Some("確定が間に合わず、途中の聞き取りを貼りました");
@@ -295,7 +295,7 @@ async fn dictate(
         }
     };
 
-    // 取り消しと音声の終わりが同時なら、取り消しを優先する（A10）
+    // 取り消しと音声の終わりが同時なら、取り消しを優先する
     let ended = match (ended, cancel.try_recv()) {
         (Err(reason), _) | (Ok(_), Ok(reason)) => Err(reason),
         (Ok(t), Err(_)) => Ok(t),

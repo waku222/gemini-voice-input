@@ -14,11 +14,11 @@
 //!
 //! キーは URL のクエリに載るので、エラーの文言からは必ず伏せる（[`Error`] の Display）。
 //!
-//! 3者レビュー（2026-12-14）で直したこと:
-//! - 受信は録音中も含めてすべて [`Session`] が受け、確定結果はここに貯める（A6。読み捨てない）
-//! - [`Session`] を落とすと受信タスクも止め、ソケットを閉じる（A8。捨てた口述の接続を残さない）
-//! - 送信にも上限時間を置く（A7。回線が黙って止まったときに口述が永久に終わらないのを防ぐ）
-//! - 確定は `generationComplete` を受けて初めて完了とする（A11。途中で切れたら貼らない）
+//! 気をつけていること:
+//! - 受信は録音中も含めてすべて [`Session`] が受け、確定結果はここに貯める（読み捨てない）
+//! - [`Session`] を落とすと受信タスクも止め、ソケットを閉じる（捨てた口述の接続を残さない）
+//! - 送信にも上限時間を置く（回線が黙って止まったときに口述が永久に終わらないのを防ぐ）
+//! - 確定は `generationComplete` を受けて初めて完了とする（途中で切れたら貼らない）
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -38,7 +38,7 @@ const FLUSH_CAP_MS: u64 = 10_000;
 /// activityEnd の時点で文字がまだ一度も届いていなければ、これだけ待って届かなければ
 /// 話していないとみなして閉じる（声が無いとサーバは generationComplete を返さず、
 /// 上限まで待って失敗になる。雑音・無音の音声で確認、2026-12-14）。
-/// 最初の仮結果は発話開始から最大 1.36 秒（旧モデルの Electron 版のログ、3者レビュー）。
+/// 最初の仮結果は発話開始から最大 1.36 秒（旧モデルの Electron 版のログ）。
 /// 届いたら上限（flush_limit）まで延ばす。transcribe.ts の NO_SPEECH_GRACE_MS と同じ
 const NO_SPEECH_GRACE: Duration = Duration::from_millis(1_200);
 /// 16kHz × 16bit モノラル
@@ -54,7 +54,7 @@ pub enum Error {
     Connect(String),
     /// 接続後に閉じられた・通信が壊れた
     Closed(String),
-    /// 確定結果が上限内に揃わない。interim は最後に届いた仮結果（録音の先頭からの累積。レビュー C10）
+    /// 確定結果が上限内に揃わない。interim は最後に届いた仮結果（録音の先頭からの累積）
     FlushTimeout { partial: String, interim: String },
     /// 確定結果の途中で閉じられた（generationComplete が来ていない）
     Incomplete { partial: String, reason: String },
@@ -65,7 +65,7 @@ impl std::fmt::Display for Error {
         match self {
             Error::Connect(m) => write!(f, "接続できません: {m}"),
             Error::Closed(m) => write!(f, "接続が閉じられました: {m}"),
-            // 口述の中身はログに出さない（レビュー C1）。文字数だけ
+            // 口述の中身はログに出さない。文字数だけ
             Error::FlushTimeout { partial, interim } => write!(
                 f,
                 "確定結果が揃いませんでした（確定 {}・仮結果 {}）",
@@ -186,7 +186,7 @@ pub async fn connect(opts: &Options) -> Result<Session, Error> {
     let url = format!("{}?key={key}", opts.endpoint.as_deref().unwrap_or(ENDPOINT));
 
     let fut = async {
-        // Nagle を切る（レビュー C11。小さな activityEnd が前の送信の ACK 待ちで遅れないように）
+        // Nagle を切る（小さな activityEnd が前の送信の ACK 待ちで遅れないように）
         let (ws, _) = tokio_tungstenite::connect_async_with_config(url.as_str(), None, true)
             .await
             .map_err(|e| Error::Connect(redact(e.to_string(), &key)))?;
@@ -422,8 +422,8 @@ mod tests {
 
     #[test]
     fn setup_は採取した電文と同じ形() {
-        let v = setup_message(&["サンプルAIナビ".into(), "公益認定等委員会".into()]);
-        let expected: Value = serde_json::from_str(r#"{"setup":{"model":"models/gemini-transcribe-live-1","generationConfig":{"responseModalities":["TEXT"]},"inputAudioTranscription":{"languageCodes":["ja-JP"],"mode":"VERBATIM","customVocabulary":["サンプルAIナビ","公益認定等委員会"]},"realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}}}}"#).unwrap();
+        let v = setup_message(&["サンプルAIナビ".into(), "品質管理委員会".into()]);
+        let expected: Value = serde_json::from_str(r#"{"setup":{"model":"models/gemini-transcribe-live-1","generationConfig":{"responseModalities":["TEXT"]},"inputAudioTranscription":{"languageCodes":["ja-JP"],"mode":"VERBATIM","customVocabulary":["サンプルAIナビ","品質管理委員会"]},"realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}}}}"#).unwrap();
         assert_eq!(v, expected);
     }
 

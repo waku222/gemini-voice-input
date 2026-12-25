@@ -1,5 +1,5 @@
 //! 口述テキストを「貼り付け」と「キー送出」の列にする
-//! （electron/dictation-actions.ts の toActions と、electron/verbatim.ts の tidyVerbatim の行分けを写したもの）
+//! （Electron 版から写したもの）
 //!
 //! - 文として丸ごと「エンター」の箇所を独立した行にする（VERBATIM では文字のまま届く）
 //! - 最後の行が合図の語なら貼らずに Return キーを送る。途中の行なら落とす（前後の改行が残る）
@@ -104,7 +104,7 @@ pub fn joined_text(actions: &[Action]) -> String {
 
 #[cfg(test)]
 mod tests {
-    // electron/verbatim.test.ts の「エンター」の試験と同じ。入力は 2026-10-04 に VERBATIM で実際に返ってきた形
+    // Electron 版の「エンター」の試験と同じ。入力は 2026-10-04 に VERBATIM で実際に返ってきた形
     use super::*;
 
     #[test]

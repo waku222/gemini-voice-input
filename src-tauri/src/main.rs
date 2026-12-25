@@ -64,7 +64,7 @@ fn main() {
             }
         }
     }
-    // 二重起動を防ぐ（レビュー C7）。キー監視と貼り付けが 2 重になる。ロックはプロセスが終われば外れる
+    // 二重起動を防ぐ。キー監視と貼り付けが 2 重になる。ロックはプロセスが終われば外れる
     let Some(_lock) = single_instance() else {
         eprintln!("VoiceInput はすでに起動しています");
         std::process::exit(0);

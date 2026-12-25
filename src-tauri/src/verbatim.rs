@@ -1,4 +1,4 @@
-//! VERBATIM の確定テキストの空白を詰め（electron/verbatim.ts の tidySpaces を写したもの）、
+//! VERBATIM の確定テキストの空白を詰め（Electron 版から写したもの）、
 //! 半角の疑問符を全角にする（こちらは Tauri 版だけ）
 //!
 //! VERBATIM は語の間に空白を入れる。`1 行 目 です 。` のように全部の語の間に入るときと、
@@ -54,7 +54,7 @@ fn tidy_spaces(text: &str) -> String {
 mod tests {
     use super::*;
 
-    // electron/verbatim.test.ts の tidySpaces の試験と同じ。入力は 2026-10-04 に VERBATIM で実際に返ってきた形
+    // Electron 版の試験と同じ。入力は 2026-10-04 に VERBATIM で実際に返ってきた形
 
     #[test]
     fn 語ごとに入った空白を詰める() {
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn 全角の空白も詰める() {
-        assert_eq!(tidy_spaces("公益\u{3000}法人"), "公益法人");
+        assert_eq!(tidy_spaces("合同\u{3000}会社"), "合同会社");
     }
 
     #[test]

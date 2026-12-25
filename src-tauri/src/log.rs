@@ -1,6 +1,6 @@
 //! ログ。~/Library/Logs/VoiceInput/voice-input.log と標準エラーに書く（同じフォルダの main.log は Electron 版のもの）
 //!
-//! 大きくなったら voice-input.log.1 へ送り、1 世代だけ残す（レビュー C1。以前は際限なく伸びていた）。
+//! 大きくなったら voice-input.log.1 へ送り、1 世代だけ残す（以前は際限なく伸びていた）。
 //! 口述の中身はログに書かない。書くのは文字数だけ（[`chars`]）。
 use std::io::Write;
 use std::path::PathBuf;

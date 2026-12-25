@@ -1,4 +1,4 @@
-//! キーの合図になっている語（electron/dictation-actions.ts の KEY_PHRASES・isKeyPhrase を写したもの）
+//! キーの合図になっている語（Electron 版から写したもの）
 //!
 //! 「エンター」を Return キーにする処理（actions.rs）と、辞書の置き換えの別表記に合図の語を
 //! 使わせない検査（vocabulary.rs）が使う。

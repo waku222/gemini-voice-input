@@ -32,6 +32,9 @@ macOS のメニューバーに常駐する、日本語向けの音声入力ア�
 - ログ（`~/Library/Logs/VoiceInput/voice-input.log`）に口述の中身は書かない。書くのは文字数だけ
 - API キーは Keychain に入れる。自己署名の証明書で使うための割り切りがあるので、
   [docs/signing-and-keychain.md](docs/signing-and-keychain.md) の「守れる範囲」を読んでおくこと
+- Keychain の項目名は `com.waku222.voiceinput.poc.key-helper`（アカウントは `gemini-api-key`）。
+  `poc` は試作のときの名前で、変えると保存済みのキーを読めなくなるので、そのままにしている
+- 脆弱性を見つけたときの連絡先は [SECURITY.md](SECURITY.md)
 
 ## 要るもの
 

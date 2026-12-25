@@ -68,7 +68,7 @@ pub fn accessibility_trusted(prompt: bool) -> bool {
 /// 最初の送出でダイアログが出るので、害のない問い合わせを 1 回送っておく
 pub fn request_automation() -> bool {
     std::process::Command::new("/usr/bin/osascript")
-        .env_remove("GEMINI_API_KEY") // PATH から探さない・キーを継がせない（レビュー C2）
+        .env_remove("GEMINI_API_KEY") // PATH から探さない・キーを継がせない
         .args(["-e", "tell application \"System Events\" to get name of first process"])
         .output()
         .map(|o| o.status.success())
@@ -81,7 +81,7 @@ extern "C" {
 }
 
 /// いま Secure Input（パスワード入力中）か。キー監視（ptt-listener）の通知とは別に、OS に直接尋ねる。
-/// トグル方式ではキー監視を起動しないので、通知だけに頼ると貼り付けを止められない（2026-12-15 レビュー）
+/// トグル方式ではキー監視を起動しないので、通知だけに頼ると貼り付けを止められない
 pub fn secure_input() -> bool {
     unsafe { IsSecureEventInputEnabled() != 0 }
 }

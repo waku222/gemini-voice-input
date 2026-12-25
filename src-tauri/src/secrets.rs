@@ -11,7 +11,7 @@
 //! 移行: 補助の項目が「無い」ときだけ、前の項目（本体が直接書いたもの）を読み、補助へ写す。
 //! このとき前の項目の確認が 1 回出る（「常に許可」でも「許可」でもよい）。前の項目は消さない。
 //! 補助が「読めない」（拒否・エラー）ときは前の項目に戻らない。新しいキーに替えたあとで
-//! 古いキーに巻き戻すことになるため（2026-12-15 の 2 者レビュー）。写すときも、補助の項目が
+//! 古いキーに巻き戻すことになるため。写すときも、補助の項目が
 //! すでにあれば上書きしない（save-if-absent）。
 use crate::log;
 use security_framework::passwords::get_generic_password;
@@ -92,7 +92,7 @@ fn helper_save(mode: &str, value: &str) -> Result<(), String> {
 }
 
 /// 前の項目を読む（本体の cdhash が partition_id に無ければ確認のダイアログが出る）
-/// 「無い」と「読めない」（拒否・ロック中など）を分けてログに残す（レビュー C5）
+/// 「無い」と「読めない」（拒否・ロック中など）を分けてログに残す
 fn legacy_get() -> Option<String> {
     /// errSecItemNotFound
     const NOT_FOUND_STATUS: i32 = -25300;
