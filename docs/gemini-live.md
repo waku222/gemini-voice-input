@@ -14,7 +14,7 @@ wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.G
 ```
 
 キーは URL のクエリに載る。接続のエラーの文言に URL が入ることがあるので、ログに出す前に必ず伏せる
-（`redact`）。不正なキーは、接続の直後に Close（`1007 API key not valid`）で返る。
+（`redact`）。不正なキーで試すと、接続の直後に Close（`1007 API key not valid`）が返った（上の 2 つのモデルとも）。
 
 ## 手順
 
@@ -66,8 +66,10 @@ wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.G
 { "serverContent": { "generationComplete": true } }
 ```
 
-- `interimInputTranscription` は仮結果で、録音の先頭からの累積が届く
-- `inputTranscription` は確定結果。複数通に分かれることがあるので、`generationComplete` まで連結する
+- `interimInputTranscription` は仮結果。試した範囲（手動 VAD で 1 回の発話）では、録音の先頭からの累積が届いた
+- `inputTranscription` は確定結果。公式の解説では、`VERBATIM` は区切りごとに届くものを連結し、`SMART` は
+  累積で届くものに置き換える。このアプリは `VERBATIM` なので、`generationComplete` まで連結する
+  （測った範囲では、どれも 1 通で届いた）
 
 ## はまった点
 
@@ -122,7 +124,8 @@ automatic activity detection is enabled" とあり、自動 VAD のときに送�
 ### 口述ごとに接続する
 
 Live API のセッションには時間の上限があり、つなぎっぱなしにすると、上限の前の張り直しや `goAway` の扱いが
-要る。口述ごとに接続して終わったら閉じる形にすると、それらが要らない。
+要る。口述ごとに接続して終わったら閉じる形にすると、張り直しが要らない。`goAway` が届いたときは、
+切断として扱うだけにしている。
 
 代わりに、押してから接続が成り立つまでの音声を手元にためる仕組みが要る（上の「まとめて送った音声」）。
 40 回つないだ試験では、接続を始めてから `setupComplete` が届くまでの中央値は
@@ -141,7 +144,8 @@ Live API のセッションには時間の上限があり、つなぎっぱな�
 `SMART` では、「A ではなくて B」という対比の「A ではなくて」が消えることがあった。
 `systemInstruction` に削らないよう書いて 3 回送っても、結果は同じだった。意味が変わってしまうので、`VERBATIM` にして、整形は手元で行っている。
 
-`VERBATIM` の日本語には、語の間に空白が入る癖がある（`1 行 目 です 。`）。日本語の文字に接する空白を
+`VERBATIM` の日本語には空白が入る。`gemini-transcribe-live-1` では数字や英字の前後に入り（`3 階`・`AI ナビ`）、
+前のモデルでは語の間にも入った（`1 行 目 です 。`）。日本語の文字に接する空白を
 詰めて（`verbatim.rs` の `tidy_spaces`）、そのあとで辞書の置き換えを掛けている。
 
 ## 試す
@@ -153,7 +157,19 @@ scripts/build-sidecar.sh       # 同梱する Swift の補助を作る（無い�
 scripts/make-fixtures.sh       # macOS の say で、合成音声の WAV を作る
 cd src-tauri
 cargo build --release --example live_check
-GEMINI_API_KEY=… target/release/examples/live_check ../scripts/fixtures/short.wav --repeat 5
+```
+
+API キーを環境変数に入れる。次の 1 行だけを先に実行し、キーを貼り付けて Enter を押す（画面には出ない。
+コマンドの行にキーを直接書くと、シェルの履歴に残りうる）。
+
+```bash
+read -s GEMINI_API_KEY && export GEMINI_API_KEY
+```
+
+そのあと、同じシェルで試す。
+
+```bash
+target/release/examples/live_check ../scripts/fixtures/short.wav --repeat 5
 ```
 
 `--burst`（音声を待たずにまとめて送る）、`--silent`（渡した WAV に声が無いものとして結果を判定する）、

@@ -28,7 +28,7 @@ macOS のメニューバーに常駐する、日本語向けの音声入力ア�
 - **口述の音声と、辞書に登録した語は、Google の Gemini API に送られる。** 無料枠で使うと、送った内容が
   Google の製品の改善に使われることがある。扱いは Google の利用規約で確かめること
 - 料金の目安は 1 分あたり約 0.0064 ドル（2026-12-16 に Google の料金ページで確認した単価から計算。
-  1 日 30 分使って月 4 ドル弱）。単価は変わるので、使う前に <https://ai.google.dev/pricing> を見ること
+  1 日 30 分を月 20 日使って 4 ドル弱）。単価は変わるので、使う前に <https://ai.google.dev/pricing> を見ること
 - 認識する言語は日本語（`ja-JP`）に固定してある
 - ログ（`~/Library/Logs/VoiceInput/voice-input.log`）に口述の中身は書かない。書くのは文字数だけ
 - API キーは Keychain に入れる。自己署名の証明書で使うための割り切りがあるので、
@@ -178,7 +178,19 @@ cargo build --release --example live_check    # Gemini Live を試す CLI
 
 # 合成音声の WAV を作って、マイクなしで文字起こしを試す
 ../scripts/make-fixtures.sh
-GEMINI_API_KEY=… target/release/examples/live_check ../scripts/fixtures/short.wav
+```
+
+API キーを環境変数に入れる。次の 1 行だけを先に実行し、キーを貼り付けて Enter を押す（画面には出ない。
+コマンドの行にキーを直接書くと、シェルの履歴に残りうる）。
+
+```bash
+read -s GEMINI_API_KEY && export GEMINI_API_KEY
+```
+
+そのあと、同じシェルで試す。
+
+```bash
+target/release/examples/live_check ../scripts/fixtures/short.wav
 ```
 
 `key-helper` は、ソースを変えない限り作り直さないこと（`scripts/build-sidecar.sh` がそうしている）。
