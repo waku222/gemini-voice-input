@@ -91,6 +91,14 @@ fn to_actions_with(text: &str, enter_key: bool) -> Vec<Action> {
     actions
 }
 
+/// Return キーを除いた列と、除いたものがあったかを返す（確定していない文を貼るとき用）
+pub fn without_return(actions: Vec<Action>) -> (Vec<Action>, bool) {
+    let before = actions.len();
+    let list: Vec<Action> = actions.into_iter().filter(|a| *a != Action::Return).collect();
+    let held = list.len() < before;
+    (list, held)
+}
+
 /// 列の中の貼り付けぶんだけをつなぐ（貼らずにクリップボードに残すとき・履歴に控えるとき用）
 pub fn joined_text(actions: &[Action]) -> String {
     actions
@@ -139,6 +147,15 @@ mod tests {
     #[test]
     fn 無効にすると合図の語もそのまま貼る() {
         assert_eq!(to_actions_with("エンター", false), vec![Action::Text("エンター".into())]);
+    }
+
+    #[test]
+    fn 確定していない文では_return_を除く() {
+        let list = to_actions_with(&tidy_verbatim("資料を送ります。エンター。"), true);
+        assert_eq!(without_return(list), (vec![Action::Text("資料を送ります。".into())], true));
+        assert_eq!(without_return(vec![Action::Return]), (vec![], true));
+        let text = vec![Action::Text("あ".into())];
+        assert_eq!(without_return(text.clone()), (text, false));
     }
 
     #[test]

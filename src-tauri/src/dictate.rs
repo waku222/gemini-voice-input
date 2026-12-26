@@ -114,8 +114,14 @@ pub async fn run(job: Job) {
             // 確定が上限に間に合わなかった。仮結果は録音の先頭からの累積なので、それを貼る
             // （Electron 版と同じ）
             log!("Dictation", "[{seq}] {message}。最後の仮結果を貼ります");
-            let list = actions::to_actions(&polish(&interim));
-            let notice = Some("確定が間に合わず、途中の聞き取りを貼りました");
+            // 末尾が欠けていたり、確定で変わったりしうるので、「エンター」の Return は送らない
+            // （途中の文のままチャットが送信されるのを防ぐ）
+            let (list, held) = actions::without_return(actions::to_actions(&polish(&interim)));
+            let notice = Some(match (held, list.is_empty()) {
+                (false, _) => "確定が間に合わず、途中の聞き取りを貼りました",
+                (true, false) => "確定が間に合わず、途中の聞き取りを貼りました（Return は送っていません）",
+                (true, true) => "確定が間に合わなかったので、Return を送りませんでした",
+            });
             deliver(Delivery { seq, list, stopped, board: &board, history: &history, paster: &paster, target, secure: &secure, notice })
                 .await;
         }
@@ -144,7 +150,7 @@ struct Delivery<'a> {
     paster: &'a Paster,
     target: Option<i32>,
     secure: &'a AtomicBool,
-    /// 貼れたときに添える知らせ
+    /// 貼れたとき（貼るものが無かったときも）に添える知らせ
     notice: Option<&'static str>,
 }
 
@@ -152,7 +158,7 @@ struct Delivery<'a> {
 async fn deliver(d: Delivery<'_>) {
     let Delivery { seq, list, stopped, board, history, paster, target, secure, notice } = d;
     if list.is_empty() {
-        board.done(seq, None);
+        board.done(seq, notice);
         return;
     }
     // 貼る前に控える（貼り付けに失敗しても口述が消えないように）。控えるのは貼る文字だけで、
@@ -370,7 +376,8 @@ async fn dictate(
     if !done.heard {
         log!(
             "Dictation",
-            "[{seq}] 文字が届かなかったので、話していないとみなして閉じました（{}ms、音声 {:.1} 秒、最大 rms {:.4}）",
+            "[{seq}] 文字が届かなかったので、話していないとみなして閉じました（{}・{}ms、音声 {:.1} 秒、最大 rms {:.4}）",
+            if done.complete { "generationComplete が届いた" } else { "猶予切れ" },
             done.flush.as_millis(),
             level.seconds,
             level.peak

@@ -3,7 +3,7 @@
 //! 使い方（キーは環境変数。Keychain もマイクも使わない）:
 //!   GEMINI_API_KEY=… src-tauri/target/release/examples/live_check <WAV> [--repeat N] [--silent]
 //!   … --silent（声の無い音声。「声なし」を成功、文字が出たら失敗に数える。既定は声のある音声で、
-//!   「声なし」は失敗に数える）／--stream-end（audioStreamEnd も送る。アプリは送らない）／
+//!   「声なし」は失敗に数える。猶予で閉じたか generationComplete が届いたかも表示する）／--stream-end（audioStreamEnd も送る。アプリは送らない）／
 //!   --burst（音声を待たずにまとめて送る。接続が離したあとに成立したときのアプリと同じ）／
 //!   --bad-key（わざと不正なキー）／--endpoint <wss://…>（接続先の差し替え）／
 //!   --vocab（アプリと同じ辞書ファイルを読んで送り、確定文に整形と置き換えをかけた結果も出す）
@@ -143,6 +143,8 @@ async fn main() {
     let mut flushes: Vec<u128> = Vec::new();
     let mut failures = 0;
     let mut no_speech = 0;
+    // 声なしのうち、generationComplete が届いた回数
+    let mut completed_empty = 0;
 
     for i in 1..=args.repeat {
         let t0 = Instant::now();
@@ -161,13 +163,20 @@ async fn main() {
         let result: Result<_, Error> = async {
             session.activity_start().await?;
             for chunk in pcm.chunks(CHUNK) {
-                session.send_audio(chunk).await?;
                 while let Some(ev) = session.try_event() {
-                    if let gemini_live::Event::Interim(t) = ev {
-                        interims += 1;
-                        last_interim = t;
+                    match ev {
+                        gemini_live::Event::Interim(t) => {
+                            interims += 1;
+                            last_interim = t;
+                        }
+                        // 送信中に閉じられたら、そこで失敗にする。続けると理由が失われるうえ、
+                        // 受信が終わったあとの try_event は Closed を返し続けるので抜けられない
+                        gemini_live::Event::Closed(reason) => return Err(Error::Closed(reason)),
+                        _ => {} // Session が貯めている
                     }
                 }
+                // 受信を見てから送る（閉じられたあとに送ると、理由でなく送信のエラーが出る）
+                session.send_audio(chunk).await?;
                 if !args.burst {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
@@ -178,7 +187,13 @@ async fn main() {
 
         match result {
             Ok(done) if !done.heard => {
-                println!("[{i}] 猶予のあいだ文字が届かず、声なしとして閉じました（{}ms）", done.flush.as_millis());
+                let ms = done.flush.as_millis();
+                if done.complete {
+                    println!("[{i}] 声なし: 文字が無いまま generationComplete が届きました（{ms}ms）");
+                    completed_empty += 1;
+                } else {
+                    println!("[{i}] 声なし: 猶予のあいだ文字も generationComplete も届かず、こちらから閉じました（{ms}ms）");
+                }
                 no_speech += 1;
             }
             Ok(done) => {
@@ -209,6 +224,9 @@ async fn main() {
     flushes.sort();
     println!("\n─── まとめ ───");
     println!("成功 {}／失敗 {failures}／声なし {no_speech}", texts.len());
+    if no_speech > 0 {
+        println!("声なしの内訳: 猶予で閉じた {}／generationComplete が届いた {completed_empty}", no_speech - completed_empty);
+    }
     if !flushes.is_empty() {
         println!(
             "確定まで: 最小 {}ms／中央値 {}ms／最大 {}ms",

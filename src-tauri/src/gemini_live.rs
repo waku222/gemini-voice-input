@@ -1,16 +1,17 @@
 //! Gemini Live（gemini-transcribe-live-1）と WebSocket で直接話す
 //!
 //! 公式 SDK が肩代わりしていた手順を自前で行う。電文の形は、今の SDK の送受信を
-//! scripts/capture-live.mjs で採取したものを正とした（2026-12-14。採取は gemini-3.5-transcribe-live の
-//! ときで、gemini-transcribe-live-1 に替えたあとは試験の期待値のモデル名と語彙を書き換えただけ）:
+//! scripts/capture-live.mjs で採取したものを正とした（2026-12-14 に gemini-3.5-transcribe-live で採り、
+//! 2026-12-26 に gemini-transcribe-live-1 で採り直して同じ形だった）:
 //!
 //! - URL は `…/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=…`
 //! - 最初に `setup` を送り、`setupComplete` を受けるまで他は送らない
-//! - サーバの電文はすべて Binary フレーム（中身は UTF-8 の JSON）で届いた。Text も同じに扱う
+//! - サーバの電文はすべて Binary のメッセージ（中身は UTF-8 の JSON）で届いた。Text も同じに扱う
 //! - 確定結果（`inputTranscription`）のあとに `generationComplete` が来る。確定は複数通に
 //!   分かれうるので、`generationComplete` まで連結する
-//! - `audioStreamEnd` は SDK の型定義では自動 VAD のときだけ送るもの。手動 VAD で送っても
-//!   送らなくても結果は同じだった。ここでは送るかを呼び出し側で選べるようにしてある
+//! - `audioStreamEnd` は、API リファレンスに自動 VAD のときだけ送ると明記がある
+//!   （https://aistudio.google.com/api-reference/live）。手動 VAD で送っても送らなくても、
+//!   確定結果の文は同じだった。ここでは送るかを呼び出し側で選べるようにしてある
 //!
 //! キーは URL のクエリに載るので、エラーの文言からは必ず伏せる（[`Error`] の Display）。
 //!
@@ -36,8 +37,8 @@ const FLUSH_BASE_MS: u64 = 2_500;
 const FLUSH_PER_SECOND_MS: u64 = 25;
 const FLUSH_CAP_MS: u64 = 10_000;
 /// activityEnd の時点で文字がまだ一度も届いていなければ、これだけ待って届かなければ
-/// 話していないとみなして閉じる（声が無いとサーバは generationComplete を返さず、
-/// 上限まで待って失敗になる。雑音・無音の音声で確認、2026-12-14）。
+/// 話していないとみなして閉じる（無音・雑音の各 3 秒では、40 秒待っても generationComplete が
+/// 届かなかった。2026-12-26。待ち続けると上限で失敗になる）。
 /// 最初の仮結果は発話開始から最大 1.36 秒（旧モデルの Electron 版のログ）。
 /// 届いたら上限（flush_limit）まで延ばす。Electron 版と同じ
 const NO_SPEECH_GRACE: Duration = Duration::from_millis(1_200);
@@ -362,9 +363,9 @@ impl Session {
             self.send_json(json!({ "realtimeInput": { "audioStreamEnd": true } })).await?;
         }
         let ended = Instant::now();
-        // まとめて送った保留音声があれば、そのぶん猶予も上限も延ばす。サーバはおよそ実時間の
-        // 2 倍の速さでしか処理しない（4 秒の音声をまとめて送ると確定まで約 1.9 秒、12 秒では
-        // 上限 2.8 秒に間に合わなかった。live_check --burst、2026-12-14）
+        // まとめて送った保留音声があれば、そのぶん猶予も上限も延ばす。まとめて送ると確定が
+        // 遅れる（live_check --burst、2026-12-26: 4 秒で 1.23〜1.37 秒、12 秒で 3.26〜3.59 秒、
+        // 17.1 秒で約 4.7 秒。実時間で送れば 0.4 秒以内。別の Mac では 12 秒で約 4.8 秒かかった）
         let backlog = self.backlog();
         let limit = ended + self.flush_limit() + backlog;
         // 文字がまだ届いていなければ、まず猶予だけ待つ。受信キューに溜まっている分は、
@@ -377,7 +378,7 @@ impl Session {
                 Err(_) if !self.heard => {
                     // 猶予のあいだ文字が届かなかった。話していないとみなして閉じる（失敗にしない）
                     self.close().await;
-                    return Ok(Finished { text: String::new(), pieces: 0, flush: ended.elapsed(), heard: false });
+                    return Ok(Finished { text: String::new(), pieces: 0, flush: ended.elapsed(), heard: false, complete: false });
                 }
                 Err(_) if deadline < limit => deadline = limit, // 猶予の間に文字が届いた。上限まで延ばす
                 Err(_) => {
@@ -402,7 +403,7 @@ impl Session {
         let pieces = self.pieces;
         let heard = self.heard;
         self.close().await;
-        Ok(Finished { text, pieces, flush, heard })
+        Ok(Finished { text, pieces, flush, heard, complete: true })
     }
 }
 
@@ -412,8 +413,10 @@ pub struct Finished {
     pub pieces: usize,
     /// activityEnd から generationComplete まで（文字が届かなかったときは閉じるまで）
     pub flush: Duration,
-    /// 中身のある文字が届いたか。false なら話していないとみなして閉じた
+    /// 中身のある文字が届いたか。false なら話していないとみなす
     pub heard: bool,
+    /// generationComplete を受けて終わったか。false なら猶予のあいだ文字が届かずに閉じた
+    pub complete: bool,
 }
 
 #[cfg(test)]
