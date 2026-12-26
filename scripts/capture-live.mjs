@@ -70,8 +70,14 @@ const pcm = buf.subarray(marker + 8, marker + 8 + buf.readUInt32LE(marker + 4));
 
 let finished;
 const done = new Promise((r) => { finished = r; });
+// 結果が揃う前に閉じられたら、その理由（キーは伏せる）を入れる
+let completed = false;
+let closedReason = null;
+let closedEarly;
+const closed = new Promise((r) => { closedEarly = r; });
 const ai = new GoogleGenAI({ apiKey });
-const session = await ai.live.connect({
+// キーが無効なときなど、SDK の connect は閉じられても終わらないので、閉じたことと競わせる
+const connecting = ai.live.connect({
     model: 'gemini-transcribe-live-1',
     config: {
         responseModalities: [Modality.TEXT],
@@ -83,14 +89,27 @@ const session = await ai.live.connect({
         realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
     },
     callbacks: {
-        onmessage: (m) => { if (m.serverContent?.generationComplete) finished(); },
+        onmessage: (m) => { if (m.serverContent?.generationComplete) { completed = true; finished(); } },
         onerror: (e) => console.error('エラー:', mask(String(e.message))),
-        onclose: () => finished(),
+        onclose: (e) => {
+            if (!completed) closedReason = `コード ${e?.code ?? '不明'}: ${mask(String(e?.reason || '理由の通知なし'))}`;
+            closedEarly(null);
+            finished();
+        },
     },
 });
+const session = await Promise.race([connecting, closed]).catch((e) => {
+    closedReason = mask(String(e?.message ?? e));
+    return null;
+});
+if (!session) {
+    console.error(`Gemini Live に接続できませんでした（${closedReason}）`);
+    process.exit(1);
+}
 
 session.sendRealtimeInput({ activityStart: {} });
 for (let off = 0; off < pcm.length; off += 3200) {
+    if (closedReason) break;
     session.sendRealtimeInput({ audio: { data: pcm.subarray(off, off + 3200).toString('base64'), mimeType: 'audio/pcm;rate=16000' } });
     await new Promise((r) => setTimeout(r, 100));
 }
@@ -98,9 +117,14 @@ session.sendRealtimeInput({ activityEnd: {} });
 if (SEND_STREAM_END) session.sendRealtimeInput({ audioStreamEnd: true });
 
 await Promise.race([done, new Promise((r) => setTimeout(r, 10_000))]);
+const interrupted = closedReason; // このあと自分で閉じるぶんは数えない
 session.close();
 await new Promise((r) => setTimeout(r, 300));
 
 writeFileSync(output, mask(lines.map((l) => JSON.stringify(l)).join('\n')) + '\n');
 console.log(`${lines.length} 行を書き出しました: ${output}`);
+if (interrupted) {
+    console.error(`結果が揃う前に接続が閉じられました（${interrupted}）`);
+    process.exit(1);
+}
 process.exit(0);
